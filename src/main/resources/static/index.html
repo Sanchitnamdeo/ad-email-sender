@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>automation-mail-sender</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>M</text></svg>">
+  <!-- SheetJS for Excel (.xlsx / .csv) import -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #eef2f7;
+      --surface: #ffffff;
+      --navy: #0f172a;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --primary-soft: #eff6ff;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --warning: #b45309;
+      --warning-soft: #fef3c7;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -2px rgba(15, 23, 42, 0.04);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+
+    body {
+      background: linear-gradient(135deg, #e2e8f0 0%, #f1f5f9 50%, #e0e7ff 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 50px;
+      font-size: 16px;
+    }
+
+    /* Header */
+    .topbar {
+      background: linear-gradient(120deg, #0f172a 0%, #1e293b 60%, #1e3a8a 100%);
+      color: #fff;
+      padding: 18px 28px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.25);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .topbar-inner {
+      max-width: 1260px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 42px; height: 42px; border-radius: 10px;
+      background: rgba(255,255,255,0.14);
+      display: grid; place-items: center; font-size: 20px; font-weight: 700;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .brand h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: 0.3px; }
+    .brand p { font-size: 0.85rem; color: #cbd5e1; margin-top: 2px; }
+
+    .status-pills { display: flex; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      padding: 7px 14px; border-radius: 999px; font-size: 0.86rem; font-weight: 600;
+      display: flex; align-items: center; gap: 7px;
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2);
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; }
+    .dot.on { background: #34d399; box-shadow: 0 0 8px #34d399; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+    /* Container & Tabs */
+    .container { max-width: 1260px; margin: 26px auto; padding: 0 20px; }
+    .tabs {
+      display: flex; gap: 8px; background: var(--surface); padding: 7px;
+      border-radius: 12px; box-shadow: var(--shadow); width: fit-content; margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: none; background: transparent; color: var(--muted);
+      padding: 11px 20px; border-radius: 9px; font-weight: 600; font-size: 0.96rem;
+      cursor: pointer; transition: all 0.2s ease;
+    }
+    .tab-btn:hover { background: var(--bg); color: var(--navy); }
+    .tab-btn.active { background: var(--navy); color: #fff; box-shadow: 0 4px 10px rgba(15,23,42,0.2); }
+
+    .section { display: none; animation: fadeSlide 0.35s ease; }
+    .section.active { display: block; }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cards & Grid */
+    .card {
+      background: var(--surface); border-radius: var(--radius);
+      padding: 26px; box-shadow: var(--shadow); border: 1px solid var(--border);
+    }
+    .card h2 { font-size: 1.25rem; color: var(--navy); margin-bottom: 6px; }
+    .card .sub { font-size: 0.95rem; color: var(--muted); margin-bottom: 20px; }
+
+    .compose-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: start; }
+    @media (max-width: 920px) { .compose-grid { grid-template-columns: 1fr; } }
+
+    /* Form Controls */
+    .field { margin-bottom: 16px; }
+    label { display: block; font-size: 0.95rem; font-weight: 600; color: var(--text); margin-bottom: 7px; }
+    input[type="text"], input[type="email"], input[type="number"], input[type="url"], textarea {
+      width: 100%; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 9px;
+      font-size: 0.98rem; color: var(--text); background: #f8fafc;
+      transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+    input[type="file"] {
+      width: 100%; padding: 10px 12px; border: 1px dashed #94a3b8; border-radius: 9px;
+      font-size: 0.92rem; color: var(--text); background: #f8fafc; cursor: pointer; margin-bottom: 8px;
+    }
+    input:focus, textarea:focus {
+      outline: none; border-color: var(--primary); background: #fff;
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+    }
+    textarea { min-height: 120px; resize: vertical; }
+    .hint { font-size: 0.84rem; color: var(--muted); margin-top: 4px; }
+
+    /* Buttons */
+    .btn {
+      padding: 11px 20px; border: none; border-radius: 9px; font-weight: 600;
+      font-size: 0.94rem; cursor: pointer; transition: all 0.2s ease; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid #cbd5e1; }
+    .btn-outline:hover { background: #f1f5f9; }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); border: 1px solid #fecaca; }
+    .btn-danger:hover { background: #fee2e2; }
+    .btn-sm { padding: 7px 13px; font-size: 0.84rem; border-radius: 7px; }
+
+    /* Live Preview Card */
+    .preview-card { position: sticky; top: 96px; border-top: 4px solid var(--primary); }
+    .email-window {
+      border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff;
+    }
+    .email-header { background: #f8fafc; padding: 14px 16px; border-bottom: 1px solid var(--border); font-size: 0.92rem; }
+    .email-header div { margin-bottom: 4px; color: var(--muted); }
+    .email-header strong { color: var(--navy); }
+    .email-body { padding: 18px; min-height: 180px; font-size: 0.96rem; line-height: 1.6; color: #334155; }
+    .email-body img { max-width: 100%; border-radius: 8px; margin-bottom: 12px; display: block; }
+    .empty-preview { color: #94a3b8; font-style: italic; text-align: center; padding-top: 45px; }
+
+    /* Badges & Tables (Larger & Cleaner) */
+    .badge { padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; display: inline-block; }
+    .badge-active, .status-badge-SUCCESS { background: var(--success-soft); color: var(--success); border: 1px solid #a7f3d0; }
+    .badge-pending { background: var(--warning-soft); color: var(--warning); border: 1px solid #fde68a; margin-top: 4px; }
+    .badge-inactive { background: #f1f5f9; color: var(--muted); border: 1px solid #cbd5e1; }
+    .badge-failed, .status-badge-FAILED { background: var(--danger-soft); color: var(--danger); border: 1px solid #fecaca; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 15px 12px; border-bottom: 1px solid var(--border); font-size: 0.96rem; vertical-align: middle; }
+    th { font-size: 0.84rem; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); background: #f8fafc; }
+    tr.selected-row { background: #f0fdf4; }
+
+    /* Excel Import Box */
+    .import-box {
+      margin-top: 18px; padding: 18px; border-radius: 10px;
+      background: #f8fafc; border: 1px dashed #64748b;
+    }
+
+    /* Quick Preset Buttons */
+    .presets { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .chip {
+      padding: 6px 13px; border-radius: 7px; border: 1px solid #cbd5e1;
+      background: #f8fafc; font-size: 0.86rem; cursor: pointer; font-weight: 600; color: var(--text);
+    }
+    .chip:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+
+    /* Switch */
+    .switch-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 20px; background: #f8fafc; border-radius: 10px; border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .switch { position: relative; display: inline-block; width: 52px; height: 28px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0; background: #cbd5e1;
+      transition: 0.25s; border-radius: 999px;
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 22px; width: 22px; left: 3px; bottom: 3px;
+      background: white; transition: 0.25s; border-radius: 50%;
+    }
+    input:checked + .slider { background: var(--success); }
+    input:checked + .slider:before { transform: translateX(24px); }
+
+    /* Modal Popup for Saved Template Preview */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);
+      display: none; align-items: center; justify-content: center;
+      z-index: 200; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #fff; border-radius: 14px; max-width: 650px; width: 100%;
+      max-height: 85vh; overflow-y: auto; box-shadow: 0 25px 50px rgba(0,0,0,0.3);
+      animation: fadeSlide 0.25s ease;
+    }
+    .modal-head {
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-body { padding: 20px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; background: var(--navy); color: #fff;
+      padding: 13px 20px; border-radius: 10px; font-size: 0.92rem; font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2); opacity: 0; transform: translateY(15px);
+      pointer-events: none; transition: all 0.25s ease; z-index: 300;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.err { background: var(--danger); }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon">M</div>
+        <div>
+          <h1>automation-mail-sender</h1>
+          <p>Formal Email Automation &amp; Scheduled Campaign Console</p>
+        </div>
+      </div>
+      <div class="status-pills">
+        <div class="pill"><span class="dot" id="schedDot"></span> <span id="schedPillText">Scheduler: OFF</span></div>
+        <div class="pill"><span id="activeCountText">0 Active Mail</span></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs">
+      <button class="tab-btn active" onclick="switchTab('compose', this)">Compose &amp; Templates</button>
+      <button class="tab-btn" onclick="switchTab('schedule', this)">Schedule Settings</button>
+      <button class="tab-btn" onclick="switchTab('recipients', this)">Recipients</button>
+      <button class="tab-btn" onclick="switchTab('logs', this)">Sent Logs</button>
+    </nav>
+
+    <!-- 1. COMPOSE & TEMPLATES -->
+    <section id="tab-compose" class="section active">
+      <div class="compose-grid">
+        <div class="card">
+          <h2>Create New Mail</h2>
+          <p class="sub">Title &rarr; Subject &rarr; Message &rarr; Promotional Poster (optional).</p>
+
+          <div class="field">
+            <label for="adTitle">1. Mail Title (Internal Name)</label>
+            <input id="adTitle" type="text" placeholder="e.g. Software Engineer Opening" oninput="updatePreview()">
+          </div>
+
+          <div class="field">
+            <label for="adSubject">2. Email Subject</label>
+            <input id="adSubject" type="text" placeholder="e.g. Exciting Job Opportunity at Our Team" oninput="updatePreview()">
+          </div>
+
+          <div class="field">
+            <label for="adBody">3. Email Text / Message Body</label>
+            <textarea id="adBody" placeholder="Write your message here (plain text or HTML)..." oninput="updatePreview()"></textarea>
+          </div>
+
+          <div class="field">
+            <label for="adPosterFile">4. Promotion Photo / Poster (Gallery / File ya URL)</label>
+            <input id="adPosterFile" type="file" accept="image/*" onchange="handlePosterFile(event)">
+            <input id="adPoster" type="url" placeholder="Ya fir direct image URL paste karein (optional)" oninput="handlePosterUrl()">
+            <div id="posterFileStatus" class="hint">JPG, PNG ya WebP choose karein (chhota/medium size best rehta hai).</div>
+            <button type="button" id="clearPosterBtn" class="btn btn-sm btn-danger" style="display:none; margin-top:6px;" onclick="clearPoster()">Remove Photo</button>
+          </div>
+
+          <button class="btn btn-primary" onclick="addTemplate()">+ Save Mail Template</button>
+        </div>
+
+        <!-- Live Preview -->
+        <div class="card preview-card">
+          <h2>Live Mail Preview</h2>
+          <p class="sub">Exact look of how your email will appear to the recipient.</p>
+          <div class="email-window">
+            <div class="email-header">
+              <div><strong>Title:</strong> <span id="prevTitle">—</span></div>
+              <div><strong>Subject:</strong> <span id="prevSubject">—</span></div>
+            </div>
+            <div class="email-body" id="prevBody">
+              <div class="empty-preview">Start typing on the left to preview your email here...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Templates List -->
+      <div class="card" style="margin-top:22px;">
+        <h2>Saved Mail Templates (Select which one to send)</h2>
+        <p class="sub">Click <strong>"Preview"</strong> to open and check the full saved mail, or <strong>"Use Only This"</strong> so no random mail goes.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Subject</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. SCHEDULE SETTINGS -->
+    <section id="tab-schedule" class="section">
+      <div class="card" style="max-width:740px;">
+        <h2>Scheduler &amp; Timing</h2>
+        <p class="sub">Control when, how frequently, and how many emails are sent.</p>
+
+        <div class="switch-row">
+          <div>
+            <strong style="font-size:1.08rem;">Automatic Sending</strong>
+            <div style="font-size:0.9rem; color:var(--muted); margin-top:2px;">Turn ON to start sending active mail templates automatically.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="schedEnabled">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="gapMinutes">Gap Between Any Two Emails (Minutes)</label>
+          <input type="number" id="gapMinutes" min="1" value="2">
+          <div class="presets">
+            <button type="button" class="chip" onclick="document.getElementById('gapMinutes').value=1">1 min</button>
+            <button type="button" class="chip" onclick="document.getElementById('gapMinutes').value=2">2 min</button>
+            <button type="button" class="chip" onclick="document.getElementById('gapMinutes').value=3">3 min</button>
+            <button type="button" class="chip" onclick="document.getElementById('gapMinutes').value=5">5 min</button>
+            <button type="button" class="chip" onclick="document.getElementById('gapMinutes').value=10">10 min</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="cooldownHours">Cooldown Before Same Recipient Gets Another Mail (Hours)</label>
+          <input type="number" id="cooldownHours" min="1" value="1">
+          <div class="presets">
+            <button type="button" class="chip" onclick="document.getElementById('cooldownHours').value=1">1 hr</button>
+            <button type="button" class="chip" onclick="document.getElementById('cooldownHours').value=6">6 hrs</button>
+            <button type="button" class="chip" onclick="document.getElementById('cooldownHours').value=12">12 hrs</button>
+            <button type="button" class="chip" onclick="document.getElementById('cooldownHours').value=24">24 hrs</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="maxEmailsToSend">Max Emails to Send (0 = Unlimited)</label>
+          <input type="number" id="maxEmailsToSend" min="0" value="0">
+          <div class="presets">
+            <button type="button" class="chip" onclick="document.getElementById('maxEmailsToSend').value=1">1 mail</button>
+            <button type="button" class="chip" onclick="document.getElementById('maxEmailsToSend').value=5">5 mails</button>
+            <button type="button" class="chip" onclick="document.getElementById('maxEmailsToSend').value=10">10 mails</button>
+            <button type="button" class="chip" onclick="document.getElementById('maxEmailsToSend').value=25">25 mails</button>
+            <button type="button" class="chip" onclick="document.getElementById('maxEmailsToSend').value=0">Unlimited</button>
+          </div>
+          <div class="hint" id="sentCounterHint">Sent so far: 0</div>
+        </div>
+
+        <button class="btn btn-primary" onclick="saveSettings()">Save Schedule Settings</button>
+      </div>
+    </section>
+
+    <!-- 3. RECIPIENTS -->
+    <section id="tab-recipients" class="section">
+      <div class="card">
+        <h2>Add Recipients</h2>
+        <p class="sub">Add a single email below, or bulk import multiple emails from an Excel (`.xlsx` / `.csv`) file.</p>
+
+        <div style="display:grid; grid-template-columns:1fr 1.2fr auto; gap:14px; align-items:end; margin-bottom:16px;">
+          <div class="field" style="margin:0;">
+            <label for="recName">Name (optional)</label>
+            <input id="recName" type="text" placeholder="e.g. XYZ">
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="recEmail">Email Address</label>
+            <input id="recEmail" type="email" placeholder="example@gmail.com">
+          </div>
+          <button class="btn btn-primary" onclick="addRecipient()">+ Add</button>
+        </div>
+
+        <!-- Excel / CSV Bulk Import -->
+        <div class="import-box">
+          <label for="excelFileInput">Bulk Import from Excel / CSV (.xlsx, .xls, .csv)</label>
+          <input id="excelFileInput" type="file" accept=".xlsx,.xls,.csv" onchange="importFromExcel(event)">
+          <div class="hint">Excel/CSV file me columns <strong>Name</strong> aur <strong>Email</strong> hon (ya sirf Email).</div>
+          <div id="importStatus" style="margin-top:8px; font-size:0.9rem; font-weight:600; color:var(--primary);"></div>
+        </div>
+
+        <table style="margin-top:22px;">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Status</th>
+              <th>Last Sent &amp; Pending Gap</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="recTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. SENT LOGS -->
+    <section id="tab-logs" class="section">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <div>
+            <h2>Sent History &amp; Logs</h2>
+            <p class="sub" style="margin-bottom:0;">Real-time delivery status of sent emails.</p>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="loadLogs()">Refresh</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Recipient</th>
+              <th>Mail Title</th>
+              <th>Subject</th>
+              <th>Sent At</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="logsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Saved Template Preview Modal -->
+  <div id="previewModal" class="modal-backdrop" onclick="if(event.target === this) closeModal()">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 style="color:var(--navy); font-size:1.15rem;">Saved Mail Preview</h3>
+        <button class="btn btn-sm btn-outline" onclick="closeModal()">X Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="email-window">
+          <div class="email-header">
+            <div><strong>Title:</strong> <span id="modalTitle">—</span></div>
+            <div><strong>Subject:</strong> <span id="modalSubject">—</span></div>
+          </div>
+          <div class="email-body" id="modalBody"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let uploadedPosterDataUrl = '';
+    let currentSettings = {
+      schedulerEnabled: false,
+      sendGapMinutes: 2,
+      recipientCooldownHours: 1,
+      maxEmailsToSend: 0,
+      emailsSentCount: 0
+    };
+
+    function showToast(msg, isErr = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'toast show' + (isErr ? ' err' : '');
+      setTimeout(() => t.className = 'toast', 3000);
+    }
+
+    function escapeHtml(s) {
+      return (s ?? '').toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      btn.classList.add('active');
+      if (id === 'logs') loadLogs();
+      if (id === 'recipients') loadSettings().then(loadRecipients);
+      if (id === 'schedule') loadSettings();
+      if (id === 'compose') loadAds();
+    }
+
+    function handlePosterFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showToast('Sirf image file (JPG/PNG/WebP) select karein!', true);
+        event.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const maxWidth = 800;
+          const scale = Math.min(1, maxWidth / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          uploadedPosterDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+
+          document.getElementById('adPoster').value = '';
+          document.getElementById('posterFileStatus').textContent = 'Selected: ' + file.name;
+          document.getElementById('clearPosterBtn').style.display = 'inline-flex';
+          updatePreview();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handlePosterUrl() {
+      if (document.getElementById('adPoster').value.trim()) {
+        uploadedPosterDataUrl = '';
+        document.getElementById('adPosterFile').value = '';
+        document.getElementById('posterFileStatus').textContent = 'Using image URL.';
+        document.getElementById('clearPosterBtn').style.display = 'inline-flex';
+      } else if (!uploadedPosterDataUrl) {
+        document.getElementById('clearPosterBtn').style.display = 'none';
+        document.getElementById('posterFileStatus').textContent = 'JPG, PNG ya WebP choose karein (chhota/medium size best rehta hai).';
+      }
+      updatePreview();
+    }
+
+    function clearPoster() {
+      uploadedPosterDataUrl = '';
+      document.getElementById('adPosterFile').value = '';
+      document.getElementById('adPoster').value = '';
+      document.getElementById('posterFileStatus').textContent = 'JPG, PNG ya WebP choose karein (chhota/medium size best rehta hai).';
+      document.getElementById('clearPosterBtn').style.display = 'none';
+      updatePreview();
+    }
+
+    function buildHtmlBody(text, posterUrl) {
+      let html = '';
+      if (posterUrl) {
+        html += `<div style="margin-bottom:12px;"><img src="${posterUrl}" alt="Promotion Poster" style="max-width:100%;border-radius:8px;" /></div>`;
+      }
+      if (text) {
+        html += text.includes('<') ? text : `<p style="white-space:pre-line;">${escapeHtml(text)}</p>`;
+      }
+      return html;
+    }
+
+    function updatePreview() {
+      const title = document.getElementById('adTitle').value.trim();
+      const subject = document.getElementById('adSubject').value.trim();
+      const body = document.getElementById('adBody').value.trim();
+      const poster = uploadedPosterDataUrl || document.getElementById('adPoster').value.trim();
+
+      document.getElementById('prevTitle').textContent = title || '—';
+      document.getElementById('prevSubject').textContent = subject || '—';
+      const prevBody = document.getElementById('prevBody');
+      if (!body && !poster) {
+        prevBody.innerHTML = '<div class="empty-preview">Start typing on the left to preview your email here...</div>';
+      } else {
+        prevBody.innerHTML = buildHtmlBody(body, poster);
+      }
+    }
+
+    function openTemplateModal(id) {
+      const ad = currentAds.find(a => a.id === id);
+      if (!ad) return;
+      document.getElementById('modalTitle').textContent = ad.title || '—';
+      document.getElementById('modalSubject').textContent = ad.subject || '—';
+      document.getElementById('modalBody').innerHTML = ad.body || '<div class="empty-preview">Empty body</div>';
+      document.getElementById('previewModal').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('previewModal').classList.remove('open');
+    }
+
+    async function api(url, options = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        ...options
+      });
+      if (!res.ok) {
+        const txt = await res.text();
+        throw new Error(txt || 'Request failed');
+      }
+      if (res.status === 204) return null;
+      const ct = res.headers.get('content-type') || '';
+      return ct.includes('application/json') ? res.json() : null;
+    }
+
+    // --- TEMPLATES ---
+    let currentAds = [];
+    async function loadAds() {
+      try {
+        currentAds = await api('/api/templates') || [];
+        const activeCount = currentAds.filter(a => a.active).length;
+        document.getElementById('activeCountText').textContent = `${activeCount} Active Mail${activeCount === 1 ? '' : 's'}`;
+
+        const tb = document.getElementById('adsTableBody');
+        if (!currentAds.length) {
+          tb.innerHTML = '<tr><td colspan="4" style="color:var(--muted);text-align:center;">No templates yet. Create one above!</td></tr>';
+          return;
+        }
+        tb.innerHTML = currentAds.map(a => `
+          <tr class="${a.active ? 'selected-row' : ''}">
+            <td><strong>${escapeHtml(a.title)}</strong></td>
+            <td>${escapeHtml(a.subject)}</td>
+            <td>
+              <span class="badge ${a.active ? 'badge-active' : 'badge-inactive'}">
+                ${a.active ? 'WILL SEND' : 'OFF'}
+              </span>
+            </td>
+            <td style="display:flex; gap:7px; flex-wrap:wrap;">
+              <button class="btn btn-sm btn-outline" onclick="openTemplateModal(${a.id})">Preview</button>
+              <button class="btn btn-sm btn-success" onclick="useOnlyThis(${a.id})">Use Only This</button>
+              <button class="btn btn-sm btn-outline" onclick="toggleAd(${a.id})">${a.active ? 'Turn Off' : 'Turn On'}</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteAd(${a.id})">Delete</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (e) { showToast('Failed to load templates', true); }
+    }
+
+    async function addTemplate() {
+      const title = document.getElementById('adTitle').value.trim();
+      const subject = document.getElementById('adSubject').value.trim();
+      const body = document.getElementById('adBody').value.trim();
+      const poster = uploadedPosterDataUrl || document.getElementById('adPoster').value.trim();
+
+      if (!title || !subject || (!body && !poster)) {
+        return showToast('Please fill Title, Subject, and Message/Poster.', true);
+      }
+
+      try {
+        await api('/api/templates', {
+          method: 'POST',
+          body: JSON.stringify({
+            title,
+            subject,
+            body: buildHtmlBody(body, poster),
+            active: true
+          })
+        });
+        document.getElementById('adTitle').value = '';
+        document.getElementById('adSubject').value = '';
+        document.getElementById('adBody').value = '';
+        clearPoster();
+        showToast('Mail template saved!');
+        loadAds();
+      } catch (e) { showToast('Could not save template', true); }
+    }
+
+    async function toggleAd(id) {
+      try {
+        await api(`/api/templates/${id}/toggle`, { method: 'PUT' });
+        loadAds();
+      } catch (e) { showToast('Failed to toggle template', true); }
+    }
+
+    async function useOnlyThis(targetId) {
+      try {
+        for (const ad of currentAds) {
+          if (ad.id === targetId && !ad.active) {
+            await api(`/api/templates/${ad.id}/toggle`, { method: 'PUT' });
+          } else if (ad.id !== targetId && ad.active) {
+            await api(`/api/templates/${ad.id}/toggle`, { method: 'PUT' });
+          }
+        }
+        showToast('Selected! Only this mail will be sent.');
+        loadAds();
+      } catch (e) { showToast('Could not update active mail', true); }
+    }
+
+    async function deleteAd(id) {
+      if (!confirm('Delete this template?')) return;
+      try {
+        await api(`/api/templates/${id}`, { method: 'DELETE' });
+        showToast('Template deleted');
+        loadAds();
+      } catch (e) { showToast('Failed to delete', true); }
+    }
+
+    // --- SETTINGS ---
+    async function loadSettings() {
+      try {
+        const s = await api('/api/settings');
+        if (!s) return;
+        currentSettings = s;
+        document.getElementById('schedEnabled').checked = !!s.schedulerEnabled;
+        document.getElementById('gapMinutes').value = s.sendGapMinutes ?? 2;
+        document.getElementById('cooldownHours').value = s.recipientCooldownHours ?? 1;
+        document.getElementById('maxEmailsToSend').value = s.maxEmailsToSend ?? 0;
+        document.getElementById('sentCounterHint').textContent = `Sent so far: ${s.emailsSentCount ?? 0}`;
+        updateSchedPill(!!s.schedulerEnabled);
+      } catch (e) {}
+    }
+
+    function updateSchedPill(on) {
+      document.getElementById('schedDot').className = 'dot' + (on ? ' on' : '');
+      document.getElementById('schedPillText').textContent = 'Scheduler: ' + (on ? 'ON' : 'OFF');
+    }
+
+    async function saveSettings() {
+      const schedulerEnabled = document.getElementById('schedEnabled').checked;
+      const sendGapMinutes = parseInt(document.getElementById('gapMinutes').value, 10) || 1;
+      const recipientCooldownHours = parseInt(document.getElementById('cooldownHours').value, 10) || 1;
+      const maxEmailsToSend = parseInt(document.getElementById('maxEmailsToSend').value, 10) || 0;
+      try {
+        await api('/api/settings', {
+          method: 'PUT',
+          body: JSON.stringify({
+            schedulerEnabled,
+            sendGapMinutes,
+            recipientCooldownHours,
+            maxEmailsToSend,
+            emailsSentCount: 0
+          })
+        });
+        currentSettings = {
+          schedulerEnabled,
+          sendGapMinutes,
+          recipientCooldownHours,
+          maxEmailsToSend,
+          emailsSentCount: 0
+        };
+        document.getElementById('sentCounterHint').textContent = 'Sent so far: 0';
+        updateSchedPill(schedulerEnabled);
+        showToast('Schedule settings saved!');
+      } catch (e) { showToast('Failed to save settings', true); }
+    }
+
+    // --- RECIPIENTS & PENDING GAP ---
+    function formatPendingGap(lastSentAt) {
+      if (!lastSentAt) {
+        return `<div style="color:var(--muted);">Never</div><span class="badge badge-active" style="margin-top:4px;">Ready to send</span>`;
+      }
+      const lastDate = new Date(lastSentAt);
+      const cooldownMs = (currentSettings.recipientCooldownHours || 1) * 60 * 60 * 1000;
+      const nextTime = lastDate.getTime() + cooldownMs;
+      const diffMs = nextTime - Date.now();
+
+      if (diffMs <= 0) {
+        return `<div>${lastDate.toLocaleString()}</div><span class="badge badge-active" style="margin-top:4px;">Ready to send</span>`;
+      }
+      const totalMins = Math.ceil(diffMs / 60000);
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      const label = hrs > 0 ? `${hrs}h ${mins}m pending` : `${mins}m pending`;
+      return `<div>${lastDate.toLocaleString()}</div><span class="badge badge-pending">Gap: ${label}</span>`;
+    }
+
+    async function loadRecipients() {
+      try {
+        const list = await api('/api/recipients') || [];
+        const tb = document.getElementById('recTableBody');
+        if (!list.length) {
+          tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;">No recipients added yet.</td></tr>';
+          return;
+        }
+        tb.innerHTML = list.map(r => `
+          <tr>
+            <td>${escapeHtml(r.name || '—')}</td>
+            <td><strong>${escapeHtml(r.email)}</strong></td>
+            <td><span class="badge ${r.subscribed ? 'badge-active' : 'badge-inactive'}">${r.subscribed ? 'Subscribed' : 'Paused'}</span></td>
+            <td>${formatPendingGap(r.lastEmailSentAt)}</td>
+            <td style="display:flex; gap:7px;">
+              <button class="btn btn-sm btn-outline" onclick="toggleRec(${r.id})">${r.subscribed ? "Turn Off" : "Turn On"}</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteRec(${r.id})">Delete</button>
+            </td>
+          </tr>
+        `).join('');
+      } catch (e) {}
+    }
+
+    async function addRecipient() {
+      const name = document.getElementById('recName').value.trim();
+      const email = document.getElementById('recEmail').value.trim();
+      if (!email) return showToast('Enter an email address', true);
+      try {
+        await api('/api/recipients', {
+          method: 'POST',
+          body: JSON.stringify({ name, email })
+        });
+        document.getElementById('recName').value = '';
+        document.getElementById('recEmail').value = '';
+        showToast('Recipient added!');
+        loadRecipients();
+      } catch (e) {
+        showToast('Email already exists or invalid!', true);
+      }
+    }
+
+    async function importFromExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const statusEl = document.getElementById('importStatus');
+      statusEl.textContent = 'Reading file...';
+
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const sheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+          let added = 0;
+          let skipped = 0;
+
+          for (const row of rows) {
+            const keys = Object.keys(row);
+            const emailKey = keys.find(k => k.toLowerCase().includes('email') || k.toLowerCase().includes('mail'));
+            const nameKey = keys.find(k => k.toLowerCase().includes('name'));
+            const email = String(emailKey ? row[emailKey] : Object.values(row)[0] || '').trim();
+            const name = nameKey ? String(row[nameKey]).trim() : '';
+
+            if (!email || !email.includes('@')) { skipped++; continue; }
+            try {
+              await api('/api/recipients', {
+                method: 'POST',
+                body: JSON.stringify({ name, email })
+              });
+              added++;
+            } catch (err) {
+              skipped++;
+            }
+          }
+          statusEl.textContent = `Imported: ${added} added, ${skipped} skipped (duplicate or invalid).`;
+          showToast(`Imported ${added} recipients!`);
+          loadRecipients();
+        } catch (err) {
+          statusEl.textContent = 'Could not read Excel/CSV file.';
+          showToast('Invalid Excel/CSV file!', true);
+        }
+        event.target.value = '';
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    async function toggleRec(id) {
+      try {
+        await api(`/api/recipients/${id}/toggle-subscription`, { method: 'PUT' });
+        loadRecipients();
+      } catch (e) { showToast('Failed to toggle recipient', true); }
+    }
+
+    async function deleteRec(id) {
+      try {
+        await api(`/api/recipients/${id}`, { method: 'DELETE' });
+        showToast('Recipient removed');
+        loadRecipients();
+      } catch (e) { showToast('Failed to delete recipient', true); }
+    }
+
+    // --- LOGS ---
+    async function loadLogs() {
+      try {
+        const logs = await api('/api/logs') || [];
+        const tb = document.getElementById('logsTableBody');
+        if (!logs.length) {
+          tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;">No emails sent yet.</td></tr>';
+          return;
+        }
+        tb.innerHTML = logs.map(l => `
+          <tr>
+            <td>${escapeHtml(l.recipientEmail || '—')}</td>
+            <td>${escapeHtml(l.adTitle || '—')}</td>
+            <td>${escapeHtml(l.subject || '—')}</td>
+            <td>${l.sentAt ? new Date(l.sentAt).toLocaleString() : '—'}</td>
+            <td><span class="badge ${String(l.status).toUpperCase() === 'SENT' || String(l.status).toUpperCase() === 'SUCCESS' ? 'badge-active' : 'badge-failed'}">${escapeHtml(l.status)}</span></td>
+          </tr>
+        `).join('');
+      } catch (e) {}
+    }
+
+    // Initial load
+    loadSettings().then(() => {
+      loadAds();
+      loadRecipients();
+      loadLogs();
+    });
+  </script>
+</body>
+</html>
